@@ -13,7 +13,7 @@ on:
       - 'gtav/src/native/shaders/**'
       - 'tools/android/lower_header.py'
       - 'tools/android/lower_int64.py'
-      - 'thirdparty/XenosRecomp/thirdparty/dxc-bin/**'
+      - 'gtav/CMakeLists.txt'
 
 permissions:
   contents: read
@@ -27,18 +27,36 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Install SPIR-V tools
+      - name: Install shader build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y spirv-tools
+          sudo apt-get install -y spirv-tools curl
+
+      - name: Download and verify official Microsoft DXC
+        shell: bash
+        run: |
+          set -euo pipefail
+          DXC_VERSION="1.8.2505.1"
+          DXC_URL="https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/linux_dxc_2025_07_14.x86_64.tar.gz"
+          DXC_SHA256="f2213da1fc99dc8778c8823078e16ba97c7f80f86a1d4520ab1adf4b462bc48c"
+          ARCHIVE="$RUNNER_TEMP/linux_dxc.tar.gz"
+          DXC_DIR="$RUNNER_TEMP/dxc-linux"
+          curl --fail --location --retry 3 "$DXC_URL" --output "$ARCHIVE"
+          echo "$DXC_SHA256  $ARCHIVE" | sha256sum --check -
+          mkdir -p "$DXC_DIR"
+          tar -xzf "$ARCHIVE" --strip-components=1 -C "$DXC_DIR"
+          test -x "$DXC_DIR/bin/dxc"
+          test -f "$DXC_DIR/lib/libdxcompiler.so"
+          test -f "$DXC_DIR/lib/libdxil.so"
+          LD_LIBRARY_PATH="$DXC_DIR/lib" "$DXC_DIR/bin/dxc" --version
 
       - name: Compile native renderer shaders for Vulkan
         shell: bash
         run: |
           set -euo pipefail
-          DXC_DIR="$GITHUB_WORKSPACE/thirdparty/XenosRecomp/thirdparty/dxc-bin"
-          DXC="$DXC_DIR/bin/x64/dxc-linux"
-          export LD_LIBRARY_PATH="$DXC_DIR/lib/x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          DXC_DIR="$RUNNER_TEMP/dxc-linux"
+          DXC="$DXC_DIR/bin/dxc"
+          export LD_LIBRARY_PATH="$DXC_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           OUT="$RUNNER_TEMP/gtav-native-shaders"
           SRC="$GITHUB_WORKSPACE/gtav/src/native/shaders"
           mkdir -p "$OUT"
