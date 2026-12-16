@@ -21,6 +21,7 @@
 #pragma once
 
 #define REX_CONFIG_H_INCLUDED
+#define REX_FATAL(...) __builtin_trap()
 
 #define REX_IMAGE_BASE 0x82000000ull
 #define REX_IMAGE_SIZE 0x1F50000ull

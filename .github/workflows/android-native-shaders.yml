@@ -1,0 +1,86 @@
+name: Build Android native shader headers
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - wip/termux-android-tu-work
+    paths:
+      - '.github/workflows/android-native-shaders.yml'
+      - 'gtav/src/native/shaders/**'
+      - 'tools/android/lower_header.py'
+      - 'tools/android/lower_int64.py'
+      - 'thirdparty/XenosRecomp/thirdparty/dxc-bin/**'
+
+permissions:
+  contents: read
+
+jobs:
+  shaders:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install SPIR-V tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y spirv-tools
+
+      - name: Compile native renderer shaders for Vulkan
+        shell: bash
+        run: |
+          set -euo pipefail
+          DXC_DIR="$GITHUB_WORKSPACE/thirdparty/XenosRecomp/thirdparty/dxc-bin"
+          DXC="$DXC_DIR/bin/x64/dxc-linux"
+          export LD_LIBRARY_PATH="$DXC_DIR/lib/x64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          OUT="$RUNNER_TEMP/gtav-native-shaders"
+          SRC="$GITHUB_WORKSPACE/gtav/src/native/shaders"
+          mkdir -p "$OUT"
+          test -x "$DXC"
+          "$DXC" -T vs_6_0 -E VSMain -spirv -fspv-target-env=vulkan1.1 -Vn g_native_blit_vs -Fh "$OUT/native_blit_vs.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T ps_6_0 -E PSMain -spirv -fspv-target-env=vulkan1.1 -Vn g_native_blit_ps -Fh "$OUT/native_blit_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T ps_6_0 -E PSDepth -spirv -fspv-target-env=vulkan1.1 -Vn g_native_depth_ps -Fh "$OUT/native_depth_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T ps_6_0 -E PSResolve -spirv -fspv-target-env=vulkan1.1 -Vn g_native_resolve_ps -Fh "$OUT/native_resolve_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T ps_6_0 -E PSDepthPack -spirv -fspv-target-env=vulkan1.1 -Vn g_native_depth_pack_ps -Fh "$OUT/native_depth_pack_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T gs_6_0 -E main -spirv -fspv-target-env=vulkan1.1 -Vn g_native_rectlist_gs -Fh "$OUT/native_rectlist_gs.h" "$SRC/native_rectlist.hlsl"
+          "$DXC" -T cs_6_0 -E CSResolveToMemory -spirv -fspv-target-env=vulkan1.1 -Vn g_native_resolve_memory_cs -Fh "$OUT/native_resolve_memory_cs.h" "$SRC/native_memory.hlsl"
+          "$DXC" -T ps_6_0 -E PSDigits -spirv -fspv-target-env=vulkan1.1 -Vn g_native_digits_ps -Fh "$OUT/native_digits_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T ps_6_0 -E PSAlpha -spirv -fspv-target-env=vulkan1.1 -Vn g_native_alpha_ps -Fh "$OUT/native_alpha_ps.h" "$SRC/native_blit.hlsl"
+          "$DXC" -T vs_6_0 -E VSMenu -HV 2021 -spirv -Vn g_native_menu_vs -Fh "$OUT/native_menu_vs.h" "$SRC/native_menu.hlsl"
+          "$DXC" -T ps_6_0 -E PSMenu -HV 2021 -spirv -Vn g_native_menu_ps -Fh "$OUT/native_menu_ps.h" "$SRC/native_menu.hlsl"
+          "$DXC" -T ps_6_0 -E PSDiagFlat -spirv -fspv-target-env=vulkan1.1 -Vn g_native_diag_flat_ps -Fh "$OUT/native_diag_flat_ps.h" "$SRC/native_blit.hlsl"
+
+          python3 "$GITHUB_WORKSPACE/tools/android/lower_header.py" "$OUT/native_resolve_memory_cs.h"
+
+          cat > "$OUT/native_blit_shaders.h" <<'EOF'
+          #pragma once
+          #include "native_digits_ps.h"
+          #include "native_diag_flat_ps.h"
+          #include "native_alpha_ps.h"
+          #include "native_resolve_memory_cs.h"
+          #include "native_rectlist_gs.h"
+          #include "native_depth_ps.h"
+          #include "native_resolve_ps.h"
+          #include "native_depth_pack_ps.h"
+          #include "native_blit_vs.h"
+          #include "native_blit_ps.h"
+          #include "native_menu_vs.h"
+          #include "native_menu_ps.h"
+          EOF
+          test "$(find "$OUT" -maxdepth 1 -name '*.h' | wc -l)" -eq 13
+          echo "Generated headers:"
+          ls -lh "$OUT"
+
+      - name: Upload Android-ready shader headers
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtav-android-native-shaders
+          path: ${{ runner.temp }}/gtav-native-shaders/*.h
+          if-no-files-found: error
+          retention-days: 14
