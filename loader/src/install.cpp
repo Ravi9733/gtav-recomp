@@ -56,6 +56,7 @@ extern char** environ;
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <regex>
@@ -1075,6 +1076,7 @@ class Installer {
   bool CheckGenerated() {
     ui_.Stage(L"Checking the generated code...");
     fs::path gen = BuildDir() / L"generated" / L"default";
+    std::error_code ec;
     // A custom-TU manifest may not have a precomputed generated-code reference. In that
     // case validate that codegen produced compilable source files and reject explicit unresolved
     // function markers; input XEX/XEXP and all disc/partition files are still hash-checked.
