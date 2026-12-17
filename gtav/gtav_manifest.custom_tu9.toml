@@ -125,6 +125,10 @@ includes = []
 0x82FADE38 = {}  # branch from 0x82CD0058
 0x8344EA78 = {}  # branch from 0x83450C68
 
+# TU9 phone codegen log (third pass): direct branch target outside discovered functions.
+# Keep bounds open for ReXGlue discovery; source confirmed by device log.
+0x82227080 = {}  # branch from 0x82CA5C0C
+
 # Code gaps codegen skipped inside functions (not jump tables), after an unconditional terminator. Source: scripts/find_hidden_entries.py
 0x823BE3BC = {}  # inside sub_823BE288
 0x83625FB4 = {}  # inside sub_83625F94
