@@ -24,3 +24,16 @@ Status: development in progress; no playable APK is claimed.
 
 ## Data handling
 Do not commit, upload, or publish copyrighted XEX, ISO, TU, RPF or game assets. Keep user-owned game data local. Commit only source, manifests, scripts, non-sensitive diagnostics and hashes needed for reproducible checks.
+
+## Local TU inspection (no game data upload)
+
+The repository now includes `scripts/stfs_extract.py inspect`. Run it against the target package on the user's device or PC; it prints only package metadata, the package SHA-256, and the internal file-name/size inventory. It does not extract or upload game data.
+
+Termux example (from the existing clone):
+```sh
+python "$HOME/gtav-recomp-source/scripts/stfs_extract.py" inspect "$HOME/storage/shared/Download/Xbox 360/tu00000009_00000000"
+```
+
+The output must confirm the reported SHA-256
+`641eb6952bd220cd6bce3148576a7d3faa742c8fc64d1c047c74ca10b3c6d673`.
+Keep the 126 MB reference TU untouched. Share the text output only; do not upload the package or extracted files.
