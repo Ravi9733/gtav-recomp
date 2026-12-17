@@ -49,9 +49,9 @@ if [ "${RELEASE:-0}" = 1 ]; then
     [ -f "$f" ] || { echo "missing $f (tools/android/build_llvm.sh, build_dxc.sh, build_xr.sh, build_sdk.sh)"; exit 1; }
   done
   mkdir -p assets
-  GTAV_ANDROID_EXPECTED="${GTAV_ANDROID_EXPECTED:-$ROOT/tools/release/expected.txt}" \
-  GTAV_ANDROID_MANIFEST="${GTAV_ANDROID_MANIFEST:-$ROOT/gtav/gtav_manifest.toml}" \
-    "$ROOT/tools/android/make_kit.sh" "$OUT/assets/kit.zip" "$GTAV_ANDROID_EXPECTED" "$GTAV_ANDROID_MANIFEST"
+  GTAV_ANDROID_EXPECTED="${GTAV_ANDROID_EXPECTED:-$ROOT/tools/release/expected.txt}"
+  GTAV_ANDROID_MANIFEST="${GTAV_ANDROID_MANIFEST:-$ROOT/gtav/gtav_manifest.toml}"
+  "$ROOT/tools/android/make_kit.sh" "$OUT/assets/kit.zip" "$GTAV_ANDROID_EXPECTED" "$GTAV_ANDROID_MANIFEST"
   ASSETS=(-A "$OUT/assets")
 fi
 "$BT/aapt2" link -o base.apk --manifest "$MANIFEST" -I "$JAR" "${ASSETS[@]}" \
