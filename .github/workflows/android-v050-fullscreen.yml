@@ -6,6 +6,10 @@ on:
       - v0.5.0-custom-tu
   workflow_dispatch:
 
+concurrency:
+  group: android-v050-custom-tu-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
