@@ -1098,6 +1098,14 @@ class Installer {
         for (const char* marker : {"invalidfunctiontrap", "unresolved branch", "unresolved call"}) {
           const size_t pos = body.find(marker);
           if (pos != std::string::npos) {
+            const size_t function = body.rfind("define_rex_func(sub_", pos);
+            if (function != std::string::npos) {
+              const size_t end = body.find(')', function);
+              if (end != std::string::npos) {
+                Log(L"Unresolved marker is inside generated function " +
+                    Widen(body.substr(function, end - function + 1)));
+              }
+            }
             const size_t begin = pos > 240 ? pos - 240 : 0;
             const size_t count = std::min<size_t>(720, body.size() - begin);
             const std::string context = body.substr(begin, count);
