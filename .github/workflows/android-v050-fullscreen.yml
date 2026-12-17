@@ -131,6 +131,13 @@ jobs:
             -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON
           cmake --build build/android-dll -j "$JOBS"
 
+      - name: Build Android XenosRecomp runtime tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ~/android-tools/env.sh
+          tools/android/build_xr.sh "$JOBS"
+
       - name: Package fullscreen APK with fresh debug signature
         shell: bash
         run: |
