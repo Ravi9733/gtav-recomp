@@ -1,0 +1,150 @@
+name: Android fullscreen APK
+
+on:
+  push:
+    branches:
+      - v0.5.0-fullscreen
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    env:
+      JOBS: "4"
+      NDK_VERSION: "30.0.16248370"
+      TOOLCHAIN_APK: "https://github.com/andrewnakas/gtav-recomp/releases/download/v0.5.0/GTAV.apk"
+      TOOLCHAIN_APK_SHA256: "0856e2fc8cfebc610b1af0ed52d3f3f9fe7ce3180ee8184de58cb6b7adfbe615"
+    steps:
+      - name: Checkout fullscreen branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Cache debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/android-tools
+          key: gtav-fullscreen-debug-keystore-v1
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y spirv-tools
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          test -d "$ANDROID_NDK_HOME"
+          export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" >/dev/null
+          mkdir -p ~/android-tools
+          cat > ~/android-tools/env.sh <<EOF
+          export ANDROID_HOME="$ANDROID_HOME"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export ANDROID_NDK_HOME="$ANDROID_NDK_HOME"
+          export PATH="\$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
+          EOF
+
+      - name: Fetch and patch build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          checkout_dependency() {
+            local repo="$1" commit="$2" path="$3"
+            git clone --filter=blob:none --no-checkout "https://github.com/${repo}.git" "$path"
+            git -C "$path" checkout --detach "$commit"
+            git -C "$path" submodule update --init --recursive --depth 1 --jobs "$JOBS"
+          }
+          mkdir -p thirdparty
+          checkout_dependency rexglue/rexglue-sdk f5337cdc947ff6d4c4196737e2c807a48f2a1fc2 rexglue-sdk
+          checkout_dependency renderbag/plume 0ce184b19270e49236afbb74052a6b267494b86b thirdparty/plume
+          sdl_path=rexglue-sdk/thirdparty/sdl3
+          sdl_commit=4efb4a0d95e8187a77f2574d197e6843e483c5bf
+          git -C "$sdl_path" fetch --depth 1 origin "$sdl_commit"
+          git -C "$sdl_path" checkout --detach "$sdl_commit"
+          git -C rexglue-sdk apply "$PWD/rexglue-sdk-gtav-linux.patch"
+          git -C rexglue-sdk/thirdparty/FFmpeg apply "$PWD/ffmpeg-gtav.patch"
+          git -C thirdparty/plume apply "$PWD/plume-gtav.patch"
+
+      - name: Import Android clang, lld and dxc toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/android-llvm/out build/android-dxc/out build/android-llvm/android/lib/clang/19/include
+          mkdir -p build/android-llvm/llvm-project-19.1.5.src/llvm
+          curl -fL --retry 3 -o "$RUNNER_TEMP/toolchain.apk" "$TOOLCHAIN_APK"
+          printf '%s  %s\n' "$TOOLCHAIN_APK_SHA256" "$RUNNER_TEMP/toolchain.apk" | sha256sum -c -
+          unzip -o -q "$RUNNER_TEMP/toolchain.apk" 'lib/arm64-v8a/*' 'assets/kit.zip' -d "$RUNNER_TEMP/toolchain"
+          L="$RUNNER_TEMP/toolchain/lib/arm64-v8a"
+          cp "$L/libclang_exe.so" build/android-llvm/out/clang
+          cp "$L/liblld_exe.so" build/android-llvm/out/lld
+          cp "$L/libdxc_exe.so" build/android-dxc/out/dxc
+          cp "$L/libdxcompiler.so" build/android-dxc/out/libdxcompiler.so
+          chmod +x build/android-llvm/out/clang build/android-llvm/out/lld build/android-dxc/out/dxc
+          (cd "$RUNNER_TEMP" && mkdir kit && cd kit && unzip -q "$RUNNER_TEMP/toolchain/assets/kit.zip" 'android/clang/include/*')
+          cp -r "$RUNNER_TEMP/kit/android/clang/include/." build/android-llvm/android/lib/clang/19/include/
+          curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT
+
+          # The native renderer is built on the Linux host and expects Microsoft's
+          # x86_64 DXC at XenosRecomp's conventional dxc-bin path. The Android
+          # libdxc_exe.so above is for Android runtime tooling, not this host build.
+          DXC_URL="https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/linux_dxc_2025_07_14.x86_64.tar.gz"
+          DXC_SHA256="f2213da1fc99dc8778c8823078e16ba97c7f80f86a1d4520ab1adf4b462bc48c"
+          DXC_ARCHIVE="$RUNNER_TEMP/linux_dxc.tar.gz"
+          DXC_ROOT="$RUNNER_TEMP/linux-dxc"
+          curl --fail --location --retry 3 "$DXC_URL" --output "$DXC_ARCHIVE"
+          echo "$DXC_SHA256  $DXC_ARCHIVE" | sha256sum --check -
+          mkdir -p "$DXC_ROOT"
+          tar -xzf "$DXC_ARCHIVE" --strip-components=1 -C "$DXC_ROOT"
+          DXC_DEST="thirdparty/XenosRecomp/thirdparty/dxc-bin"
+          mkdir -p "$DXC_DEST/bin/x64" "$DXC_DEST/lib/x64"
+          install -m 0755 "$DXC_ROOT/bin/dxc" "$DXC_DEST/bin/x64/dxc-linux"
+          install -m 0644 "$DXC_ROOT/lib/libdxcompiler.so" "$DXC_DEST/lib/x64/libdxcompiler.so"
+          install -m 0644 "$DXC_ROOT/lib/libdxil.so" "$DXC_DEST/lib/x64/libdxil.so"
+          LD_LIBRARY_PATH="$DXC_DEST/lib/x64" "$DXC_DEST/bin/x64/dxc-linux" --version
+
+      - name: Build Android ReXGlue runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ~/android-tools/env.sh
+          tools/android/build_sdk.sh
+
+      - name: Build original Android app native shell
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ~/android-tools/env.sh
+          cmake -S gtav -B build/android-dll -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release -DGTAV_GAME_DLL=ON \
+            -DCMAKE_FIND_ROOT_PATH="$PWD/rexglue-sdk/out/install/android-arm64" \
+            -Drexglue_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/rexglue" \
+            -DSDL3_DIR="$PWD/rexglue-sdk/out/install/android-arm64/lib/cmake/SDL3" \
+            -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=ON
+          cmake --build build/android-dll -j "$JOBS"
+
+      - name: Package fullscreen APK with fresh debug signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          source ~/android-tools/env.sh
+          RELEASE=1 tools/android/build_apk.sh
+          cp build/android/apk/gtav-recomp-release.apk GTAV-Recomp-Fullscreen.apk
+          sha256sum GTAV-Recomp-Fullscreen.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose GTAV-Recomp-Fullscreen.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GTAV-Recomp-Fullscreen-APK
+          path: GTAV-Recomp-Fullscreen.apk
+          if-no-files-found: error
+          compression-level: 0
