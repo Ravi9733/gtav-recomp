@@ -10,11 +10,13 @@
 #   android/include/simde/                                       simde (MIT)
 #   android/clang/include/                                       clang's own headers (Apache-2.0 + LLVM exception)
 #   tools/shader_common.h                                        XenosRecomp's header (MIT) with the Adreno edits
-#   tools/android/make_kit.sh OUT_ZIP [EXPECTED]
+#   tools/android/make_kit.sh OUT_ZIP [EXPECTED] [MANIFEST]
+#   GTAV_ANDROID_MANIFEST may supply MANIFEST when the third argument is omitted.
 set -euo pipefail
 R="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT=$(realpath -m "$1")
 EXPECTED=${2:-$R/tools/release/expected.txt}
+MANIFEST=${3:-${GTAV_ANDROID_MANIFEST:-$R/gtav/gtav_manifest.toml}}
 DLL=$R/build/android-dll
 CLANG_INC=$R/build/android-llvm/android/lib/clang/19/include
 [ -d "$CLANG_INC" ] || { echo "no $CLANG_INC (tools/android/build_llvm.sh)"; exit 1; }
@@ -22,7 +24,8 @@ CLANG_INC=$R/build/android-llvm/android/lib/clang/19/include
 K=$(mktemp -d)
 trap 'rm -rf "$K"' EXIT
 mkdir -p "$K/tools/game_dll/fs/include" "$K/android/interface" "$K/android/include" "$K/android/clang"
-cp "$R/gtav/gtav_manifest.toml" "$R/tools/game_dll/codegen.partition.json" "$K/tools/game_dll/"
+cp "$MANIFEST" "$K/tools/game_dll/gtav_manifest.toml"
+cp "$R/tools/game_dll/codegen.partition.json" "$K/tools/game_dll/"
 cp "$EXPECTED" "$K/tools/game_dll/expected.txt"
 cp "$R/gtav/fs/gtav_pch.h" "$R/gtav/fs/layout_check.h" "$R/gtav/fs/game_dll.cpp" "$R/gtav/fs/gprlr_inline.h" \
    "$K/tools/game_dll/fs/"
