@@ -1096,10 +1096,17 @@ class Installer {
         std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         body = Lower(std::move(body));
         for (const char* marker : {"invalidfunctiontrap", "unresolved branch", "unresolved call"}) {
-          if (body.find(marker) != std::string::npos)
+          const size_t pos = body.find(marker);
+          if (pos != std::string::npos) {
+            const size_t begin = pos > 240 ? pos - 240 : 0;
+            const size_t count = std::min<size_t>(720, body.size() - begin);
+            const std::string context = body.substr(begin, count);
+            Log(L"Unresolved generated marker in " + Widen(it->path().filename().string()) +
+                L": " + Widen(context));
             return SetError(L"Generated code contains an unresolved function marker (" +
                             Widen(it->path().filename().string()) +
-                            L"). This TU needs more ReXGlue analysis before it can be built.");
+                            L"). Marker context was saved to data/logs/build.log. This TU needs more ReXGlue analysis before it can be built.");
+          }
         }
       }
       if (!have_init || !have_source)
