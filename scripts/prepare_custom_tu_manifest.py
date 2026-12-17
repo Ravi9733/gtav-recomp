@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Prepare a patched-XEX ReXGlue manifest from the checked-in base-v9 manifest.
+"""Validate TU9 inputs and stage the checked-in base-v9 ReXGlue manifest.
 
-This does not run codegen or claim that a title update is supported. It only stages
-ReXGlue's patch_file_path/patched_file_path fields after verifying the supplied
-Disc 2 default.xex against the SHA-256 recorded for the target local dump.
+ReXGlue detects an adjacent default.xexp automatically at codegen time. This helper
+validates the local executable and patch hashes, then copies the base-v9 manifest;
+it does not run codegen or claim that all game functions are supported.
 
 Example:
   python3 scripts/prepare_custom_tu_manifest.py \
@@ -63,24 +63,16 @@ def main() -> int:
         return 2
 
     manifest = args.base_manifest.read_text(encoding="utf-8")
-    if "patch_file_path" in manifest or "patched_file_path" in manifest:
-        parser.error("base manifest already contains patch fields; refusing to rewrite it")
-    anchor = 'file_path = "assets/default.xex"'
-    if manifest.count(anchor) != 1:
-        parser.error("base manifest does not contain the expected entrypoint file_path exactly once")
-
-    replacement = (
-        anchor + '\n'
-        + 'patch_file_path = "assets/default.xexp"\n'
-        + 'patched_file_path = "assets/default_patched.xex"'
-    )
-    output = manifest.replace(anchor, replacement, 1)
+    if 'file_path = "assets/default.xex"' not in manifest:
+        parser.error("base manifest does not target assets/default.xex")
+    output = manifest
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(output, encoding="utf-8", newline="\n")
     print(f"Prepared {args.output}")
     print(f"default.xex sha256: {actual}")
     print(f"default.xexp sha256: {actual_patch}")
-    print("NOTE: manifest staging only; ReXGlue codegen and generated-code validation remain required.")
+    print("ReXGlue will auto-detect assets/default.xexp beside assets/default.xex during codegen.")
+    print("NOTE: manifest staging only; codegen and generated-code validation remain required.")
     return 0
 
 
