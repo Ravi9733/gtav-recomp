@@ -51,7 +51,8 @@ if [ "${RELEASE:-0}" = 1 ]; then
   mkdir -p assets
   GTAV_ANDROID_EXPECTED="${GTAV_ANDROID_EXPECTED:-$ROOT/tools/release/expected.txt}"
   GTAV_ANDROID_MANIFEST="${GTAV_ANDROID_MANIFEST:-$ROOT/gtav/gtav_manifest.toml}"
-  "$ROOT/tools/android/make_kit.sh" "$OUT/assets/kit.zip" "$GTAV_ANDROID_EXPECTED" "$GTAV_ANDROID_MANIFEST"
+  GTAV_ANDROID_PARTITION="${GTAV_ANDROID_PARTITION:-$ROOT/tools/game_dll/codegen.partition.json}"
+  "$ROOT/tools/android/make_kit.sh" "$OUT/assets/kit.zip" "$GTAV_ANDROID_EXPECTED" "$GTAV_ANDROID_MANIFEST" "$GTAV_ANDROID_PARTITION"
   ASSETS=(-A "$OUT/assets")
 fi
 "$BT/aapt2" link -o base.apk --manifest "$MANIFEST" -I "$JAR" "${ASSETS[@]}" \
