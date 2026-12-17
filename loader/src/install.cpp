@@ -367,7 +367,7 @@ struct ExpectedSet {
       if (!m || path.empty()) continue;
       (*m)[path] = Expected{size, sha};
     }
-    if (disc2.empty() || part.empty() || tu.empty() || gen.empty()) {
+    if (disc2.empty() || part.empty() || tu.empty()) {
       *error = p.wstring() + L" is damaged.";
       return false;
     }
@@ -1075,6 +1075,32 @@ class Installer {
   bool CheckGenerated() {
     ui_.Stage(L"Checking the generated code...");
     fs::path gen = BuildDir() / L"generated" / L"default";
+    // A custom-TU manifest may not have a precomputed generated-code reference. In that
+    // case validate that codegen produced compilable source files and reject explicit unresolved
+    // function markers; input XEX/XEXP and all disc/partition files are still hash-checked.
+    if (expected_.gen.empty()) {
+      bool have_init = fs::is_regular_file(gen / L"gtav_init.cpp", ec);
+      bool have_source = false;
+      for (auto it = fs::directory_iterator(gen, ec); !ec && it != fs::directory_iterator();
+           it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::string name = it->path().filename().string();
+        if (name.rfind("gtav_recomp.", 0) != 0 || it->path().extension() != ".cpp") continue;
+        have_source = true;
+        std::ifstream in(it->path(), std::ios::binary);
+        std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        for (const char* marker : {"InvalidFunctionTrap", "unresolved branch", "unresolved call"}) {
+          if (body.find(marker) != std::string::npos)
+            return SetError(L"Generated code contains an unresolved function marker (" +
+                            Widen(it->path().filename().string()) +
+                            L"). This TU needs more ReXGlue analysis before it can be built.");
+        }
+      }
+      if (!have_init || !have_source)
+        return SetError(L"ReXGlue did not produce the expected GTA source files.");
+      Log(L"Custom-TU codegen produced source files; no prebuilt generated-code hash list was supplied.");
+      return true;
+    }
     size_t n = 0, bad = 0;
     std::wstring first_bad;
     for (auto& [name, exp] : expected_.gen) {
@@ -1165,10 +1191,21 @@ class Installer {
       if (ec) return SetError(L"Could not stage " + std::wstring(name));
     }
     std::vector<fs::path> sources;
-    for (auto& [name, exp] : expected_.gen) {
-      if ((name.rfind("gtav_recomp.", 0) == 0 && name.size() > 4 &&
-           name.substr(name.size() - 4) == ".cpp") || name == "gtav_init.cpp")
-        sources.push_back(gen / Widen(name));
+    if (expected_.gen.empty()) {
+      for (auto it = fs::directory_iterator(gen, ec); !ec && it != fs::directory_iterator();
+           it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::string name = it->path().filename().string();
+        if ((name.rfind("gtav_recomp.", 0) == 0 && it->path().extension() == ".cpp") ||
+            name == "gtav_init.cpp")
+          sources.push_back(it->path());
+      }
+    } else {
+      for (auto& [name, exp] : expected_.gen) {
+        if ((name.rfind("gtav_recomp.", 0) == 0 && name.size() > 4 &&
+             name.substr(name.size() - 4) == ".cpp") || name == "gtav_init.cpp")
+          sources.push_back(gen / Widen(name));
+      }
     }
     sources.push_back(fsdir / L"game_dll.cpp");
 #ifndef __APPLE__
