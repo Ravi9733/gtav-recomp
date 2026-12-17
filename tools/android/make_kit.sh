@@ -17,6 +17,7 @@ R="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT=$(realpath -m "$1")
 EXPECTED=${2:-$R/tools/release/expected.txt}
 MANIFEST=${3:-${GTAV_ANDROID_MANIFEST:-$R/gtav/gtav_manifest.toml}}
+PARTITION=${4:-${GTAV_ANDROID_PARTITION:-$R/tools/game_dll/codegen.partition.json}}
 DLL=$R/build/android-dll
 CLANG_INC=$R/build/android-llvm/android/lib/clang/19/include
 [ -d "$CLANG_INC" ] || { echo "no $CLANG_INC (tools/android/build_llvm.sh)"; exit 1; }
@@ -25,7 +26,7 @@ K=$(mktemp -d)
 trap 'rm -rf "$K"' EXIT
 mkdir -p "$K/tools/game_dll/fs/include" "$K/android/interface" "$K/android/include" "$K/android/clang"
 cp "$MANIFEST" "$K/tools/game_dll/gtav_manifest.toml"
-cp "$R/tools/game_dll/codegen.partition.json" "$K/tools/game_dll/"
+cp "$PARTITION" "$K/tools/game_dll/codegen.partition.json"
 cp "$EXPECTED" "$K/tools/game_dll/expected.txt"
 cp "$R/gtav/fs/gtav_pch.h" "$R/gtav/fs/layout_check.h" "$R/gtav/fs/game_dll.cpp" "$R/gtav/fs/gprlr_inline.h" \
    "$K/tools/game_dll/fs/"
