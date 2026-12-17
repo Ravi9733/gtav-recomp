@@ -25,6 +25,11 @@ set_target_properties(Microsoft::DirectXShaderCompiler PROPERTIES
   INTERFACE_INCLUDE_DIRECTORIES "$XR/thirdparty/dxc-bin/inc")
 set(XENOS_RECOMP_THIRDPARTY_ROOT "$XR/thirdparty")
 add_subdirectory("$XR/thirdparty" thirdparty)
+# fmt 10.2.1 uses malloc/free in format.h without including <cstdlib> on this NDK.
+# Force-include the standard declaration for the Android cross-build only.
+if(TARGET fmt)
+  target_compile_options(fmt PRIVATE -include cstdlib)
+endif()
 add_subdirectory("$XR/XenosRecomp" XenosRecomp)
 EOF
 cmake -S "$W/wrap" -B "$W/android" -G Ninja \
