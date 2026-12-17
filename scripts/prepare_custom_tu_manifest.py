@@ -39,6 +39,7 @@ def main() -> int:
     parser.add_argument("--default-xex", type=Path, required=True)
     parser.add_argument("--xexp", type=Path, required=True)
     parser.add_argument("--expected-xex-sha256", required=True)
+    parser.add_argument("--expected-xexp-sha256", default="626d9171c7b24dc822f8d9e66b4f1f2cba741f7121482d60e529b2633d714f55")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
@@ -49,9 +50,16 @@ def main() -> int:
         if not path.is_file():
             parser.error(f"required input does not exist: {path}")
 
+    expected_patch = args.expected_xexp_sha256.lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_patch):
+        parser.error("--expected-xexp-sha256 must be 64 hexadecimal characters")
     actual = sha256(args.default_xex)
     if actual != expected:
         print(f"XEX SHA-256 mismatch: expected {expected}, got {actual}", file=sys.stderr)
+        return 2
+    actual_patch = sha256(args.xexp)
+    if actual_patch != expected_patch:
+        print(f"XEXP SHA-256 mismatch: expected {expected_patch}, got {actual_patch}", file=sys.stderr)
         return 2
 
     manifest = args.base_manifest.read_text(encoding="utf-8")
@@ -71,7 +79,7 @@ def main() -> int:
     args.output.write_text(output, encoding="utf-8", newline="\n")
     print(f"Prepared {args.output}")
     print(f"default.xex sha256: {actual}")
-    print(f"default.xexp sha256: {sha256(args.xexp)}")
+    print(f"default.xexp sha256: {actual_patch}")
     print("NOTE: manifest staging only; ReXGlue codegen and generated-code validation remain required.")
     return 0
 
