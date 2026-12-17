@@ -153,5 +153,11 @@ includes = []
 0x8366E600 = {}  # inside sub_8366E5C0
 0x836711E8 = {}  # inside sub_836711B0
 
-# TU9 phone codegen log (fourth pass): unresolved conditional branch target.
-0x83366CE4 = {}  # conditional branch from 0x83366BF0
+# TU9 function sub_83366B98: ReXGlue emitted this function but omitted
+# internal branch destinations as basic-block chunks. Keep them attached
+# to the discovered parent function rather than declaring separate functions.
+0x83366C74 = { parent = 0x83366B98 }  # branch from 0x83366C48
+0x83366CA8 = { parent = 0x83366B98 }  # branch from 0x83366C84
+0x83366CAC = { parent = 0x83366B98 }  # branch from 0x83366CC0
+0x83366CE4 = { parent = 0x83366B98 }  # branch from 0x83366BF0
+0x83366CF0 = { parent = 0x83366B98 }  # branch from 0x83366C70
