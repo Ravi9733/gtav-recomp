@@ -120,6 +120,11 @@ includes = []
 0x82210230 = {}  # unresolved branch target reported by TU9 codegen
 0x82CF1628 = {}  # unresolved branch target reported by TU9 codegen
 
+# TU9 phone codegen log (second pass): newly reported direct branch targets.
+# Keep bounds open for ReXGlue discovery; verify against the local TU9 XEX.
+0x82FADE38 = {}  # branch from 0x82CD0058
+0x8344EA78 = {}  # branch from 0x83450C68
+
 # Code gaps codegen skipped inside functions (not jump tables), after an unconditional terminator. Source: scripts/find_hidden_entries.py
 0x823BE3BC = {}  # inside sub_823BE288
 0x83625FB4 = {}  # inside sub_83625F94
