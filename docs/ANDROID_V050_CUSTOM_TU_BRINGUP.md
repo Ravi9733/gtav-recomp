@@ -37,3 +37,15 @@ python "$HOME/gtav-recomp-source/scripts/stfs_extract.py" inspect "$HOME/storage
 The output must confirm the reported SHA-256
 `641eb6952bd220cd6bce3148576a7d3faa742c8fc64d1c047c74ca10b3c6d673`.
 Keep the 126 MB reference TU untouched. Share the text output only; do not upload the package or extracted files.
+
+## Target TU payload hashes verified locally
+
+The user's local inspection output confirms the package SHA-256 and title metadata above. The package contains two copies of `default.xexp` with identical SHA-256:
+`626d9171c7b24dc822f8d9e66b4f1f2cba741f7121482d60e529b2633d714f55`.
+
+The Disc 1 `update.rpf` SHA-256 is
+`f39b23b381139ab17be910deecf33a788f170bd8887eb3a889be242f71a03243`.
+The Disc 2 `update.rpf` SHA-256 is
+`bd0b9cea078493729400c6c86faed54b39cdbafa06308fe06f8721443941a7d6`.
+
+The existing local Android pack's expected TU entries (recorded in the bring-up notes) match the Disc 2 `default.xexp` and `update.rpf` hashes and sizes exactly. This validates those two TU payload entries against the custom TU package; it does not yet prove the pack's game library was generated from the correct matching base XEX, nor that the library boots.
