@@ -36,7 +36,7 @@ import java.util.zip.ZipInputStream;
 /**
  * First screen of the public APK, which holds no game code and no game files, only the tools to
  * make them, as the desktop downloads do. The player brings their discs: Disc 1 and Disc 2 (ISO
- * images) and Title Update 27 (the TU file). Setup then runs on the phone, like the PC installer:
+ * images) and the selected Xbox 360 title update (TU file). Setup then runs on the phone, like the PC installer:
  *  1. the game files are copied from the discs and checked file by file into the app's own folder
  *     (libgtav_setup.so, the same installer as on the PC and iPhone);
  *  2. the game executable is recompiled to C++ and compiled into the player's own game library
@@ -61,7 +61,7 @@ public class SetupActivity extends Activity {
         null,
         "Disc 1 (Install) image",
         "Disc 2 (Play) image",
-        "Title Update 27 (tu00000009_00000000)",
+        "Custom Xbox 360 Title Update (tu00000009_00000000)",
     };
 
     private final Uri[] picked = new Uri[4];
