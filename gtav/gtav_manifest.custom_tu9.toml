@@ -114,6 +114,12 @@ includes = []
 0x834E0518 = {}  # code-built address (lis/addi at 0x834E3464)
 0x834EBCE0 = {}  # code-built address (lis/addi at 0x834EBD00)
 0x83741B48 = {}  # code-built address (lis/addi at 0x836DECE8)
+# TU9 phone codegen log: direct branch targets reported as outside every discovered function.
+# Added as entrypoints with bounds left to ReXGlue discovery; verify each on the local XEX.
+0x822101F0 = {}  # unresolved branch target reported by TU9 codegen
+0x82210230 = {}  # unresolved branch target reported by TU9 codegen
+0x82CF1628 = {}  # unresolved branch target reported by TU9 codegen
+
 # Code gaps codegen skipped inside functions (not jump tables), after an unconditional terminator. Source: scripts/find_hidden_entries.py
 0x823BE3BC = {}  # inside sub_823BE288
 0x83625FB4 = {}  # inside sub_83625F94
