@@ -7,8 +7,6 @@ game_root = "assets"
 
 [entrypoint]
 file_path = "assets/default.xex"
-patch_file_path = "assets/default.xexp"
-patched_file_path = "assets/default_patched.xex"
 out_directory_path = "generated/default"
 includes = []
 
