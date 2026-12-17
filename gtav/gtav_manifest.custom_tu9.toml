@@ -152,3 +152,6 @@ includes = []
 0x8364E4C8 = {}  # inside sub_8364E488
 0x8366E600 = {}  # inside sub_8366E5C0
 0x836711E8 = {}  # inside sub_836711B0
+
+# TU9 phone codegen log (fourth pass): unresolved conditional branch target.
+0x83366CE4 = {}  # conditional branch from 0x83366BF0
