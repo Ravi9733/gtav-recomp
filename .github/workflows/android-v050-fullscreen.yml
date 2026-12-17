@@ -147,7 +147,9 @@ jobs:
         run: |
           set -euo pipefail
           source ~/android-tools/env.sh
-          RELEASE=1 tools/android/build_apk.sh
+          GTAV_ANDROID_MANIFEST="$PWD/gtav/gtav_manifest.custom_tu9.toml" \
+          GTAV_ANDROID_EXPECTED="$PWD/tools/game_dll/expected_tu9_data.txt" \
+            RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk GTAV-Recomp-Fullscreen.apk
           sha256sum GTAV-Recomp-Fullscreen.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose GTAV-Recomp-Fullscreen.apk
