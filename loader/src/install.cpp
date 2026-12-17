@@ -1087,11 +1087,15 @@ class Installer {
            it.increment(ec)) {
         if (!it->is_regular_file(ec)) continue;
         const std::string name = it->path().filename().string();
-        if (name.rfind("gtav_recomp.", 0) != 0 || it->path().extension() != ".cpp") continue;
-        have_source = true;
+        const bool init_source = name == "gtav_init.cpp";
+        const bool recomp_source = name.rfind("gtav_recomp.", 0) == 0 &&
+                                   it->path().extension() == ".cpp";
+        if (!init_source && !recomp_source) continue;
+        if (recomp_source) have_source = true;
         std::ifstream in(it->path(), std::ios::binary);
         std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        for (const char* marker : {"InvalidFunctionTrap", "unresolved branch", "unresolved call"}) {
+        body = Lower(std::move(body));
+        for (const char* marker : {"invalidfunctiontrap", "unresolved branch", "unresolved call"}) {
           if (body.find(marker) != std::string::npos)
             return SetError(L"Generated code contains an unresolved function marker (" +
                             Widen(it->path().filename().string()) +
