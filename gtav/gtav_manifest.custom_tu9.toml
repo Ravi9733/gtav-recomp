@@ -161,3 +161,8 @@ includes = []
 0x83366CAC = { parent = 0x83366B98 }  # branch from 0x83366CC0
 0x83366CE4 = { parent = 0x83366B98 }  # branch from 0x83366BF0
 0x83366CF0 = { parent = 0x83366B98 }  # branch from 0x83366C70
+
+# TU9 phone codegen: conditional branch from sub_82DAF7B0 targets
+# 0x82DAF76C, which is outside its discovered range. Register the target
+# as a separate discovered entrypoint (not as a chunk of 0x82DAF7B0).
+0x82DAF76C = {}  # branch from 0x82DAF9DC
