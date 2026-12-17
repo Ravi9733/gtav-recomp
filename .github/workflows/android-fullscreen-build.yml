@@ -89,6 +89,24 @@ jobs:
           cp -r "$RUNNER_TEMP/kit/android/clang/include/." build/android-llvm/android/lib/clang/19/include/
           curl -fsSL -o build/android-llvm/llvm-project-19.1.5.src/llvm/LICENSE.TXT https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.5/llvm/LICENSE.TXT
 
+          # The native renderer is built on the Linux host and expects Microsoft's
+          # x86_64 DXC at XenosRecomp's conventional dxc-bin path. The Android
+          # libdxc_exe.so above is for Android runtime tooling, not this host build.
+          DXC_URL="https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/linux_dxc_2025_07_14.x86_64.tar.gz"
+          DXC_SHA256="f2213da1fc99dc8778c8823078e16ba97c7f80f86a1d4520ab1adf4b462bc48c"
+          DXC_ARCHIVE="$RUNNER_TEMP/linux_dxc.tar.gz"
+          DXC_ROOT="$RUNNER_TEMP/linux-dxc"
+          curl --fail --location --retry 3 "$DXC_URL" --output "$DXC_ARCHIVE"
+          echo "$DXC_SHA256  $DXC_ARCHIVE" | sha256sum --check -
+          mkdir -p "$DXC_ROOT"
+          tar -xzf "$DXC_ARCHIVE" --strip-components=1 -C "$DXC_ROOT"
+          DXC_DEST="thirdparty/XenosRecomp/thirdparty/dxc-bin"
+          mkdir -p "$DXC_DEST/bin/x64" "$DXC_DEST/lib/x64"
+          install -m 0755 "$DXC_ROOT/bin/dxc" "$DXC_DEST/bin/x64/dxc-linux"
+          install -m 0644 "$DXC_ROOT/lib/libdxcompiler.so" "$DXC_DEST/lib/x64/libdxcompiler.so"
+          install -m 0644 "$DXC_ROOT/lib/libdxil.so" "$DXC_DEST/lib/x64/libdxil.so"
+          LD_LIBRARY_PATH="$DXC_DEST/lib/x64" "$DXC_DEST/bin/x64/dxc-linux" --version
+
       - name: Build Android ReXGlue runtime
         shell: bash
         run: |
