@@ -393,8 +393,11 @@ public class SetupActivity extends Activity {
         gameInfo().delete();
         String e = nativeBuildGame(kitDir().getAbsolutePath(), tools, home().getAbsolutePath(),
                                    build.getAbsolutePath(), gameLib().getAbsolutePath());
+        if (e != null) {
+            Log.e(TAG, "Game build failed; preserving diagnostics at " + build.getAbsolutePath());
+            return e;
+        }
         deleteTree(build);
-        if (e != null) return e;
         gameLib().setReadOnly();
         String shell = sha256(new File(tools, "libgtav_fast.so"));
         try (OutputStream o = new FileOutputStream(gameInfo())) {
