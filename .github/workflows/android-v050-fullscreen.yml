@@ -149,6 +149,7 @@ jobs:
           source ~/android-tools/env.sh
           GTAV_ANDROID_MANIFEST="$PWD/gtav/gtav_manifest.custom_tu9.toml" \
           GTAV_ANDROID_EXPECTED="$PWD/tools/game_dll/expected_tu9_data.txt" \
+          GTAV_ANDROID_PARTITION="$PWD/tools/game_dll/codegen.partition.tu9.json" \
             RELEASE=1 tools/android/build_apk.sh
           cp build/android/apk/gtav-recomp-release.apk GTAV-Recomp-Fullscreen.apk
           sha256sum GTAV-Recomp-Fullscreen.apk
