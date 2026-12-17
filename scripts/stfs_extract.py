@@ -1,8 +1,10 @@
 """List or extract an Xbox 360 STFS package (CON/LIVE/PIRS).
 
-usage: python -I stfs_extract.py list PACKAGE
+usage: python -I stfs_extract.py inspect PACKAGE
+       python -I stfs_extract.py list PACKAGE
        python -I stfs_extract.py extract PACKAGE OUTDIR
 """
+import hashlib
 import os
 import struct
 import sys
@@ -20,6 +22,12 @@ class Stfs:
             sys.exit(f"not an STFS package: {self.magic!r}")
         header_size = struct.unpack_from(">I", h, 0x340)[0]
         self.content_type = struct.unpack_from(">I", h, 0x344)[0]
+        self.metadata_version = struct.unpack_from(">I", h, 0x348)[0]
+        self.content_size = struct.unpack_from(">Q", h, 0x34C)[0]
+        self.media_id = struct.unpack_from(">I", h, 0x354)[0]
+        self.version = struct.unpack_from(">I", h, 0x358)[0]
+        self.base_version = struct.unpack_from(">I", h, 0x35C)[0]
+        self.title_id = struct.unpack_from(">I", h, 0x360)[0]
         vd = 0x379
         flags = h[vd + 2]
         self.ft_blocks = struct.unpack_from("<H", h, vd + 3)[0]
@@ -99,10 +107,31 @@ class Stfs:
 
 
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "extract"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("inspect", "list", "extract"):
         sys.exit(__doc__)
     s = Stfs(sys.argv[2])
     items = s.paths(s.entries())
+    if sys.argv[1] == "inspect":
+        digest = hashlib.sha256()
+        with open(sys.argv[2], "rb") as f:
+            for chunk in iter(lambda: f.read(8 << 20), b""):
+                digest.update(chunk)
+        print(f"package_sha256 {digest.hexdigest()}")
+        print(f"package_size {os.path.getsize(sys.argv[2])}")
+        print(f"magic {s.magic.decode('ascii')}")
+        print(f"content_type 0x{s.content_type:08X}")
+        print(f"metadata_version {s.metadata_version}")
+        print(f"content_size {s.content_size}")
+        print(f"media_id 0x{s.media_id:08X}")
+        print(f"title_id 0x{s.title_id:08X}")
+        print(f"version {s.version} (0x{s.version:08X})")
+        print(f"base_version {s.base_version} (0x{s.base_version:08X})")
+        print(f"display_title {s.title!r}")
+        print(f"file_count {len(items)}")
+        for path, e in items:
+            if not e["dir"]:
+                print(f"file {e['size']} {path}")
+        return
     if sys.argv[1] == "list":
         print(f"{s.magic.decode()} type 0x{s.content_type:08X} '{s.title}' tables={s.tables} "
               f"base=0x{s.base:X} filetable={s.ft_blocks}@{s.ft_start}")
