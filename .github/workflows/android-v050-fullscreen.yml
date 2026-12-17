@@ -64,6 +64,10 @@ jobs:
           mkdir -p thirdparty
           checkout_dependency rexglue/rexglue-sdk f5337cdc947ff6d4c4196737e2c807a48f2a1fc2 rexglue-sdk
           checkout_dependency renderbag/plume 0ce184b19270e49236afbb74052a6b267494b86b thirdparty/plume
+          git clone --filter=blob:none https://github.com/hedge-dev/XenosRecomp.git thirdparty/XenosRecomp
+          git -C thirdparty/XenosRecomp checkout --detach 990d03b
+          git -C thirdparty/XenosRecomp submodule update --init --recursive --depth 1 --jobs "$JOBS"
+          git -C thirdparty/XenosRecomp apply "$PWD/xenosrecomp-gtav.patch"
           sdl_path=rexglue-sdk/thirdparty/sdl3
           sdl_commit=4efb4a0d95e8187a77f2574d197e6843e483c5bf
           git -C "$sdl_path" fetch --depth 1 origin "$sdl_commit"
