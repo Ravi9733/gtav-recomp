@@ -129,8 +129,20 @@ def main():
         print(f"display_title {s.title!r}")
         print(f"file_count {len(items)}")
         for path, e in items:
-            if not e["dir"]:
-                print(f"file {e['size']} {path}")
+            if e["dir"]:
+                continue
+            file_digest = hashlib.sha256()
+            remaining = e["size"]
+            for block in s.blocks(e["start"], e["blocks"], e["contiguous"]):
+                if remaining <= 0:
+                    break
+                s.f.seek(s.offset(block))
+                chunk = s.f.read(min(BLOCK, remaining))
+                file_digest.update(chunk)
+                remaining -= len(chunk)
+            if remaining:
+                sys.exit(f"short read while hashing {path}: {remaining} bytes missing")
+            print(f"file {e['size']} {file_digest.hexdigest()} {path}")
         return
     if sys.argv[1] == "list":
         print(f"{s.magic.decode()} type 0x{s.content_type:08X} '{s.title}' tables={s.tables} "
