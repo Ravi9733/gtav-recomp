@@ -26,7 +26,7 @@ public class GameActivity extends SDLActivity {
     private static final String TAG = "GtavRecomp";
 
     /**
-     * Keep the game genuinely edge-to-edge. SDL can recreate/focus its surface after startup,
+     * Keep the v0.5.0 game genuinely edge-to-edge. SDL can recreate/focus its surface after startup,
      * so this is reapplied on resume and whenever the activity regains window focus.
      */
     private void applyImmersiveFullscreen() {
