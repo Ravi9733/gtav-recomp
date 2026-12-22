@@ -1,23 +1,29 @@
 # Android TU9 widescreen and trainer port
 
-This branch is based on `wip/termux-android-tu-work` and keeps the TU9 work isolated.
+This branch is based on `wip/termux-android-tu-work`. The TU9 work branch remains untouched.
 
-## Compatibility rules
+## Implemented in this branch
 
-- Do not import the TU27 trainer command table as-is. Trainer actions call GTA script commands; TU9 must be checked against its own script-command set before any action is enabled.
-- Do not change generated TU9 code, game binaries, shaders, title-update files, or APK assets in this source-only port.
-- Keep the existing Android native renderer and SDL input path intact.
-- A playable APK still needs the locally generated TU9 game libraries and local game assets. GitHub Actions may validate/build the open source shell, but must not package or publish Rockstar-derived game content.
+- Phone-sized dark/green ImGui theme and touch-sized setting rows.
+- Responsive phone menu frame with Settings and Trainer tabs.
+- Trainer page is deliberately an inert compatibility placeholder; no unverified GTA script command is called.
+- Controller shortcut: RB + Back opens Settings; RB + R3 opens the Trainer. The existing touch Menu button still opens Settings.
+- CMake includes the new native menu style translation unit.
 
-## Port sequence
+## Remaining work
 
-1. **Widescreen:** add a TU9-safe aspect-ratio path only after tracing the TU9 camera/HUD aspect handling. The current branch letterboxes to 16:9 in `gtav/src/native/renderer.cpp`; changing only the final Vulkan viewport would stretch/crop the picture and would not correctly widen the game camera or HUD.
-2. **Menu:** adapt the phone-sized Settings/Trainer tab layout and styling without replacing TU9-specific menu settings or input handling.
-3. **Trainer:** add the UI and queue first; enable individual actions only after confirming each command exists in TU9. Keep unverified actions disabled.
-4. **Build:** run source/Android CI checks. The final playable APK is assembled locally with the user's private TU9 libraries/assets.
+### Widescreen
+The current TU9 renderer presents a 16:9 image in a centred viewport. A real widescreen port must also update the game's camera projection and HUD layout. Merely widening the final Vulkan viewport would distort the image or leave the HUD/camera wrong. The reference fork's `gtav_widescreen` cvars and camera/HUD changes are not assumed TU9-compatible. Next step is to trace the TU9 camera/HUD functions and implement against the TU9 generated symbols, with 16:9 fallback.
 
-## Initial inspection
+### Trainer
+The reference fork's trainer issues GTA script commands and was developed against another title-update build. TU27 command IDs are not copied into this TU9 branch. The trainer UI and action queue can be added, but each action stays disabled until its command ID and argument layout are verified against TU9. Save-mutating actions require particular care.
 
-- Existing Android menu and controller/touch input are already present.
-- The current presentation path uses a centred 16:9 viewport with black bars on wider phone screens.
-- The reference Android fork's trainer is script-command driven and was documented/tested against a different TU build. Its commands are not assumed compatible with TU9.
+### Build and APK
+No Android compile or device runtime test has been run from GitHub. The GitHub connector can commit source, but cannot access the user's local NDK/SDK build tree. A complete playable APK still requires the user's locally generated TU9 game library and local game assets; these must not be uploaded or published. GitHub CI must not package Rockstar-derived code, data, or shaders.
+
+## Validation status
+
+- Source edits are committed to this feature branch.
+- Build validation: pending on the user's Android/Termux environment.
+- Widescreen camera/HUD: pending TU9 symbol tracing.
+- Trainer actions: intentionally disabled pending TU9 script-command verification.
