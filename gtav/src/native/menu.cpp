@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <cfloat>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -272,6 +273,14 @@ void OnEscape() {
     std::lock_guard lock(g_input_mutex);
     g_input.clear();
   }
+}
+void OnTrainerToggle() {
+  if (!g_open.load()) {
+    g_open = true;
+    std::lock_guard lock(g_input_mutex);
+    g_input.clear();
+  }
+  g_trainer_page = !g_trainer_page.load();
 }
 bool IsOpen() { return g_open.load(); }
 void OnMouseMove(float x, float y) { Push({Input::kMove, x, y}); }
