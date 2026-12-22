@@ -384,16 +384,22 @@ class Renderer {
 
   static void MenuInput(const SDL_Event* e) {
     switch (e->type) {
-      // Controller: RB + Back (View) opens or closes the menu (in either order); while it is
-      // open the D-pad moves, A activates and B closes.
+      // RB + Back opens Settings; RB + R3 opens the Trainer. Either order is accepted.
       case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
       case SDL_EVENT_GAMEPAD_BUTTON_UP: {
-        static bool rb = false, back = false;
+        static bool rb = false, back = false, r3 = false;
         const bool down = e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         const auto button = SDL_GamepadButton(e->gbutton.button);
-        if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || button == SDL_GAMEPAD_BUTTON_BACK) {
-          bool& held = button == SDL_GAMEPAD_BUTTON_BACK ? back : rb;
-          if (down && !held && (button == SDL_GAMEPAD_BUTTON_BACK ? rb : back)) menu::OnEscape();
+        if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER || button == SDL_GAMEPAD_BUTTON_BACK ||
+            button == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
+          bool& held = button == SDL_GAMEPAD_BUTTON_BACK ? back :
+                       button == SDL_GAMEPAD_BUTTON_RIGHT_STICK ? r3 : rb;
+          if (down && !held) {
+            if (button == SDL_GAMEPAD_BUTTON_BACK && rb) menu::OnEscape();
+            else if (button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && rb) menu::OnTrainerToggle();
+            else if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && back) menu::OnEscape();
+            else if (button == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER && r3) menu::OnTrainerToggle();
+          }
           held = down;
           break;
         }

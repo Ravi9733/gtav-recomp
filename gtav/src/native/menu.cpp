@@ -4,6 +4,7 @@
 #include <TargetConditionals.h>
 #endif
 #include "touch_controls.h"
+#include "menu_style.h"
 
 #include "paths.h"
 
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <cfloat>
 #include <fstream>
 #include <mutex>
 #include <string>
@@ -33,6 +35,7 @@ struct Input {
 std::mutex g_input_mutex;
 std::vector<Input> g_input;
 std::atomic<bool> g_open{false};
+std::atomic<bool> g_trainer_page{false};
 
 ImGuiContext* g_context = nullptr;
 bool g_font_uploaded = false;
@@ -111,14 +114,12 @@ void EnsureContext(uint32_t h) {
 #if defined(__APPLE__) && TARGET_OS_IPHONE
   g_scale *= 1.6f;  // a 5.4-inch screen driven by fingers: larger text and controls
 #endif
-  ImFontConfig font;
-  font.SizePixels = 15.0f * g_scale;
-  io.Fonts->AddFontDefault(&font);
-  ImGui::StyleColorsDark();
-  ImGuiStyle& style = ImGui::GetStyle();
-  style.WindowRounding = 6.0f;
-  style.FrameRounding = 4.0f;
-  style.ScaleAllSizes(g_scale);
+  menu_style::LoadFont(io, 15.0f * g_scale);
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+  menu_style::ApplyTheme(g_scale, true);
+#else
+  menu_style::ApplyTheme(g_scale, false);
+#endif
   if (previous) ImGui::SetCurrentContext(previous);
 }
 
@@ -142,21 +143,56 @@ ImGuiKey ToImGui(Key key) {
 }
 
 void Build(uint32_t fps, double frame_ms) {
-#if defined(__APPLE__) && TARGET_OS_IPHONE
-  // Centred: the screen's sides are under the rounded corners and the notch.
-  const ImVec2 display = ImGui::GetIO().DisplaySize;
-  ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, display.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  const bool phone =
+#if defined(__ANDROID__) || (defined(__APPLE__) && TARGET_OS_IPHONE)
+      true;
 #else
-  ImGui::SetNextWindowPos(ImVec2(40.0f * g_scale, 40.0f * g_scale), ImGuiCond_FirstUseEver);
+      false;
 #endif
-  ImGui::SetNextWindowSize(ImVec2(520.0f * g_scale, 0.0f), ImGuiCond_FirstUseEver);
+  const ImVec2 display = ImGui::GetIO().DisplaySize;
+  if (phone) {
+    const float top = 16.0f * g_scale;
+    ImGui::SetNextWindowPos(ImVec2(display.x * 0.5f, top), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    ImGui::SetNextWindowSizeConstraints(ImVec2(display.x * 0.90f, 0.0f),
+                                        ImVec2(display.x * 0.96f, display.y - top - 8.0f * g_scale));
+    ImGui::SetNextWindowSize(ImVec2(std::min(display.x * 0.94f, 800.0f * g_scale),
+                                    display.y - top - 8.0f * g_scale), ImGuiCond_Always);
+  } else {
+    ImGui::SetNextWindowPos(ImVec2(40.0f * g_scale, 40.0f * g_scale), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(520.0f * g_scale, 0.0f), ImGuiCond_FirstUseEver);
+  }
   bool open = true;
-  if (!ImGui::Begin("Settings (Esc / B to close)", &open, ImGuiWindowFlags_NoCollapse)) {
+  const bool trainer_page = g_trainer_page.load();
+  const ImGuiWindowFlags flags = phone
+      ? ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
+            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings
+      : ImGuiWindowFlags_NoCollapse;
+  if (!ImGui::Begin(phone ? "GTA V Menu###menu" :
+                    (trainer_page ? "Trainer (RB + R3 / B to close)###menu" :
+                                    "Settings (Esc / B to close)###menu"), &open, flags)) {
     ImGui::End();
     return;
   }
-  ImGui::Text("%u fps  (%.1f ms per frame)", fps, frame_ms);
+  if (menu_style::PageTab("Settings", !trainer_page)) g_trainer_page = false;
+  ImGui::SameLine();
+  if (menu_style::PageTab("Trainer", trainer_page)) g_trainer_page = true;
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextDisabled("%u fps  (%.1f ms)", fps, frame_ms);
+  if (phone) {
+    ImGui::SameLine();
+    if (ImGui::Button("Close")) open = false;
+  }
   ImGui::Separator();
+  if (trainer_page) {
+    ImGui::TextUnformatted("TU9 trainer");
+    ImGui::Spacing();
+    ImGui::TextWrapped("Trainer actions are locked until each script command is verified against your TU9 build. This prevents TU27-only commands from corrupting gameplay or saves.");
+    ImGui::TextDisabled("No trainer action is enabled yet.");
+    ImGui::End();
+    if (!open) g_open = false;
+    return;
+  }
 
   ImGui::TextUnformatted("Preset");
   if (ImGui::Button("Best image")) ApplyPreset(true);
@@ -169,7 +205,7 @@ void Build(uint32_t fps, double frame_ms) {
   int limit = std::atoi(rex::cvar::GetFlagByName("gtav_fps_limit").c_str());
   int choice = limit == 30 ? 0 : limit == 60 ? 1 : limit <= 0 ? 2 : 3;
   const char* limits[] = {"30 (the game's own limiter)", "60", "Uncapped", "Custom (command line)"};
-  ImGui::SetNextItemWidth(260.0f * g_scale);
+  ImGui::SetNextItemWidth(phone ? -FLT_MIN : 260.0f * g_scale);
   if (ImGui::Combo("Frame rate limit", &choice, limits, choice == 3 ? 4 : 3) && choice < 3) {
     rex::cvar::SetFlagByName("gtav_fps_limit", choice == 0 ? "30" : choice == 1 ? "60" : "0");
     changed = true;
@@ -177,7 +213,8 @@ void Build(uint32_t fps, double frame_ms) {
 
   auto check = [&](const char* label, const char* name, const char* help) {
     bool v = GetBool(name);
-    if (ImGui::Checkbox(label, &v)) {
+    const bool toggled = phone ? menu_style::ToggleRow(label, &v) : ImGui::Checkbox(label, &v);
+    if (toggled) {
       SetBool(name, v);
       changed = true;
     }
@@ -210,7 +247,7 @@ void Build(uint32_t fps, double frame_ms) {
         "Off: large textures are spot-checked between full checks (faster).");
   {
     int frames = std::atoi(rex::cvar::GetFlagByName("gtav_native_texture_recheck_frames").c_str());
-    ImGui::SetNextItemWidth(200.0f * g_scale);
+    ImGui::SetNextItemWidth(phone ? -FLT_MIN : 200.0f * g_scale);
     if (ImGui::SliderInt("Full re-check every N frames", &frames, 1, 30)) {
       rex::cvar::SetFlagByName("gtav_native_texture_recheck_frames", std::to_string(frames));
       changed = true;
@@ -220,7 +257,8 @@ void Build(uint32_t fps, double frame_ms) {
   }
   ImGui::Separator();
   check("Touch controls", "gtav_touch_controls", "The on-screen gamepad (hidden while a controller is connected).");
-  ImGui::TextDisabled("Controller: RB + Back opens/closes this menu; D-pad + A to change, B to close.");
+  ImGui::TextDisabled(phone ? "Touch rows to change settings. Use Close to return to the game."
+                            : "Controller: RB + Back opens/closes this menu; D-pad + A to change, B to close.");
   if (changed) SaveSettings();
   ImGui::End();
   if (!open) g_open = false;
@@ -230,10 +268,19 @@ void Build(uint32_t fps, double frame_ms) {
 
 void OnEscape() {
   bool was_open = g_open.exchange(!g_open.load());
+  g_trainer_page = false;
   if (!was_open) {
     std::lock_guard lock(g_input_mutex);
     g_input.clear();
   }
+}
+void OnTrainerToggle() {
+  if (!g_open.load()) {
+    g_open = true;
+    std::lock_guard lock(g_input_mutex);
+    g_input.clear();
+  }
+  g_trainer_page = !g_trainer_page.load();
 }
 bool IsOpen() { return g_open.load(); }
 void OnMouseMove(float x, float y) { Push({Input::kMove, x, y}); }
