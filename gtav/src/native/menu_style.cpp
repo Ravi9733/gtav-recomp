@@ -49,7 +49,7 @@ bool ToggleRow(const char* label, bool* value) {
   const float w = std::max(ImGui::GetContentRegionAvail().x, h * 3.0f);
   const ImVec2 p = ImGui::GetCursorScreenPos();
   ImGui::PushID(label);
-  const bool pressed = ImGui::InvisibleButton("##row", ImVec2(w, h));
+  const bool pressed = ImGui::InvisibleButton("##row", ImVec2(w, h), ImGuiButtonFlags_EnableNav);
   ImGui::PopID();
   if (pressed) *value = !*value;
   ImDrawList* d = ImGui::GetWindowDrawList();
